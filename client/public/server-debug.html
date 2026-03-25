@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Server Status Debug</title>
+    <style>
+        body {
+            font-family: monospace;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #00ff00;
+        }
+        .box {
+            background: #000;
+            border: 2px solid #00ff00;
+            padding: 20px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .success { border-color: #00ff00; color: #00ff00; }
+        .error { border-color: #ff0000; color: #ff0000; }
+        .warning { border-color: #ffa500; color: #ffa500; }
+        button {
+            background: #00ff00;
+            color: #000;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            font-family: monospace;
+            font-weight: bold;
+        }
+        button:hover { opacity: 0.8; }
+        h1 { color: #00ff00; }
+        .status-dot {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        .dot-green { background: #00ff00; }
+        .dot-red { background: #ff0000; }
+        .dot-orange { background: #ffa500; }
+        .service-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 SERVER STATUS DEBUG</h1>
+    <button onclick="checkAll()">CHECK ALL SERVICES</button>
+    <button onclick="location.reload()">REFRESH PAGE</button>
+    
+    <div id="summary"></div>
+    <div id="services" class="service-grid"></div>
+
+    <script>
+        const SERVICES = {
+            backend: {
+                name: 'Backend Server',
+                url: 'http://localhost:1322/api/auth/users',
+                description: 'Node.js Express API',
+                port: 1322
+            },
+            mongodb: {
+                name: 'MongoDB Connection',
+                url: 'http://localhost:1322/api/auth/users',
+                description: 'Database connectivity via backend',
+                port: 27017
+            },
+            frontend: {
+                name: 'Frontend Server',
+                url: 'http://localhost:3000',
+                description: 'React Development Server',
+                port: 3000
+            },
+            ganache: {
+                name: 'Ganache Blockchain',
+                url: 'http://localhost:7545',
+                description: 'Local Ethereum Network',
+                port: 7545
+            }
+        };
+
+        async function checkService(key, service) {
+            const result = {
+                name: service.name,
+                description: service.description,
+                port: service.port,
+                status: 'unknown',
+                message: '',
+                responseTime: 0
+            };
+
+            const startTime = Date.now();
+
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+                const response = await fetch(service.url, {
+                    method: 'GET',
+                    signal: controller.signal,
+                    mode: key === 'ganache' ? 'no-cors' : 'cors'
+                });
+
+                clearTimeout(timeoutId);
+                result.responseTime = Date.now() - startTime;
+
+                if (key === 'ganache') {
+                    // Ganache with no-cors will always return opaque response
+                    result.status = 'success';
+                    result.message = `Running on port ${service.port}`;
+                } else if (response.ok) {
+                    result.status = 'success';
+                    result.message = `Connected (${result.responseTime}ms)`;
+                } else {
+                    result.status = 'warning';
+                    result.message = `HTTP ${response.status} - Service may have issues`;
+                }
+            } catch (error) {
+                result.responseTime = Date.now() - startTime;
+                
+                if (error.name === 'AbortError') {
+                    result.status = 'error';
+                    result.message = 'Timeout - Service not responding';
+                } else if (error.message.includes('Failed to fetch')) {
+                    result.status = 'error';
+                    result.message = 'Not running or CORS blocked';
+                } else {
+                    result.status = 'error';
+                    result.message = error.message;
+                }
+            }
+
+            return result;
+        }
+
+        async function checkAll() {
+            const summaryDiv = document.getElementById('summary');
+            const servicesDiv = document.getElementById('services');
+            
+            summaryDiv.innerHTML = '<div class="box">Checking all services...</div>';
+            servicesDiv.innerHTML = '';
+
+            const results = {};
+            
+            // Check all services
+            for (const [key, service] of Object.entries(SERVICES)) {
+                results[key] = await checkService(key, service);
+            }
+
+            // Display summary
+            const successCount = Object.values(results).filter(r => r.status === 'success').length;
+            const totalCount = Object.keys(results).length;
+            const allGood = successCount === totalCount;
+
+            let summaryHtml = `<div class="box ${allGood ? 'success' : 'error'}">`;
+            summaryHtml += `<h2>${allGood ? '✅' : '⚠️'} SYSTEM STATUS</h2>`;
+            summaryHtml += `<p><strong>${successCount}/${totalCount}</strong> services running</p>`;
+            summaryHtml += `</div>`;
+            summaryDiv.innerHTML = summaryHtml;
+
+            // Display individual services
+            let servicesHtml = '';
+            
+            for (const [key, result] of Object.entries(results)) {
+                const statusClass = result.status === 'success' ? 'success' : 
+                                  result.status === 'warning' ? 'warning' : 'error';
+                const dotClass = result.status === 'success' ? 'dot-green' : 
+                               result.status === 'warning' ? 'dot-orange' : 'dot-red';
+                const icon = result.status === 'success' ? '✅' : 
+                           result.status === 'warning' ? '⚠️' : '❌';
+
+                servicesHtml += `<div class="box ${statusClass}">`;
+                servicesHtml += `<h3><span class="status-dot ${dotClass}"></span>${result.name}</h3>`;
+                servicesHtml += `<p><strong>Status:</strong> ${icon} ${result.message}</p>`;
+                servicesHtml += `<p><strong>Port:</strong> ${result.port}</p>`;
+                servicesHtml += `<p><strong>Description:</strong> ${result.description}</p>`;
+                if (result.responseTime > 0) {
+                    servicesHtml += `<p><strong>Response Time:</strong> ${result.responseTime}ms</p>`;
+                }
+                servicesHtml += `</div>`;
+            }
+
+            servicesDiv.innerHTML = servicesHtml;
+
+            // Add troubleshooting if any service is down
+            if (!allGood) {
+                let troubleshootHtml = '<div class="box error">';
+                troubleshootHtml += '<h3>🔧 TROUBLESHOOTING</h3>';
+                
+                for (const [key, result] of Object.entries(results)) {
+                    if (result.status !== 'success') {
+                        troubleshootHtml += `<p><strong>${result.name}:</strong></p>`;
+                        
+                        if (key === 'backend') {
+                            troubleshootHtml += `<p>→ Start: cd server && nodemon index.js</p>`;
+                            troubleshootHtml += `<p>→ Check: MongoDB must be running</p>`;
+                        } else if (key === 'mongodb') {
+                            troubleshootHtml += `<p>→ Start: net start MongoDB</p>`;
+                            troubleshootHtml += `<p>→ Or use MongoDB Compass</p>`;
+                        } else if (key === 'frontend') {
+                            troubleshootHtml += `<p>→ Start: cd client && npm start</p>`;
+                            troubleshootHtml += `<p>→ Check: Port 3000 not in use</p>`;
+                        } else if (key === 'ganache') {
+                            troubleshootHtml += `<p>→ Start: ganache-cli --port 7545</p>`;
+                            troubleshootHtml += `<p>→ Or use Ganache GUI</p>`;
+                        }
+                        troubleshootHtml += '<br>';
+                    }
+                }
+                
+                troubleshootHtml += '</div>';
+                servicesDiv.innerHTML += troubleshootHtml;
+            }
+        }
+
+        // Auto-check on load
+        window.onload = () => {
+            setTimeout(checkAll, 500);
+        };
+    </script>
+</body>
+</html>

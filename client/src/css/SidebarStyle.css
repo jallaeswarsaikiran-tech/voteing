@@ -1,0 +1,211 @@
+body {
+  margin: 0px;
+  padding: 0px;
+  background-color: #f8fafc;
+}
+
+.container {
+  display: flex;
+  width: 100%;
+  min-height: 100vh;
+}
+
+.sidebar {
+  min-width: 280px;
+  min-height: 100vh;
+  overflow: auto;
+  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+  box-shadow: 4px 0 30px rgba(0, 0, 0, 0.15);
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 100;
+}
+
+.website__details {
+  display: flex;
+  justify-items: center;
+  align-items: center;
+  padding: 30px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.15) 0%, rgba(118, 75, 162, 0.15) 100%);
+  backdrop-filter: blur(10px);
+}
+
+.website__logo {
+  padding: 5px;
+  width: 50px;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 0 10px rgba(102, 126, 234, 0.5));
+  animation: pulse 3s ease-in-out infinite;
+}
+
+.website__logo svg {
+  width: 100%;
+  height: 100%;
+  color: white;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    filter: drop-shadow(0 0 10px rgba(102, 126, 234, 0.5));
+  }
+  50% {
+    filter: drop-shadow(0 0 20px rgba(102, 126, 234, 0.8));
+  }
+}
+
+.website__title {
+  color: white;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  background: linear-gradient(135deg, #fff 0%, #e0e7ff 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.sidebar__items {
+  width: 100%;
+  height: auto;
+  padding: 20px 0;
+  background: transparent;
+}
+
+.sidebar__items .row {
+  width: calc(100% - 24px);
+  height: 56px;
+  list-style-type: none;
+  display: flex;
+  flex-direction: row;
+  color: rgba(255, 255, 255, 0.8);
+  align-items: center;
+  margin: 6px 12px;
+  border-radius: 12px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.sidebar__items .row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  width: 4px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  transform: scaleY(0);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sidebar__items .row::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.sidebar__items .row:hover {
+  cursor: pointer;
+  background: rgba(102, 126, 234, 0.15);
+  color: white;
+  transform: translateX(8px);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+}
+
+.sidebar__items .row:hover::before {
+  transform: scaleY(1);
+}
+
+.sidebar__items .row:hover::after {
+  opacity: 1;
+}
+
+.sidebar__items #active {
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.25) 0%, rgba(118, 75, 162, 0.25) 100%);
+  color: white;
+  font-weight: 600;
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.4);
+  transform: translateX(4px);
+}
+
+.sidebar__items #active::before {
+  transform: scaleY(1);
+  width: 5px;
+}
+
+.sidebar__items #active::after {
+  opacity: 1;
+}
+
+.row #icon {
+  font-size: 24px;
+  width: 30%;
+  display: grid;
+  place-items: center;
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  z-index: 1;
+}
+
+.row:hover #icon {
+  transform: scale(1.15) rotate(5deg);
+}
+
+.row #active #icon {
+  transform: scale(1.1);
+}
+
+.row #title {
+  width: 70%;
+  font-size: 15px;
+  font-weight: 500;
+  position: relative;
+  z-index: 1;
+}
+
+/* Scrollbar styling for sidebar */
+.sidebar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.sidebar::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+  border-radius: 3px;
+}
+
+.sidebar::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #5568d3 0%, #6941a8 100%);
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .sidebar {
+    min-width: 70px;
+  }
+  
+  .website__title,
+  .row #title {
+    display: none;
+  }
+  
+  .row #icon {
+    width: 100%;
+  }
+  
+  .sidebar__items .row {
+    margin: 6px 8px;
+    width: calc(100% - 16px);
+  }
+}

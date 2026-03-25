@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Network Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .container {
+            background: white;
+            color: #333;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 10px 5px;
+        }
+        button:hover {
+            opacity: 0.9;
+        }
+        .result {
+            background: #f0f0f0;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+            font-family: monospace;
+        }
+        .success {
+            background: #d1fae5;
+            border: 2px solid #10b981;
+            color: #065f46;
+        }
+        .error {
+            background: #fee2e2;
+            border: 2px solid #ef4444;
+            color: #991b1b;
+        }
+        h1 {
+            color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 MetaMask Network Detector</h1>
+        <p>This page will help you verify what network MetaMask is actually on.</p>
+        
+        <button onclick="checkNetwork()">Check Current Network</button>
+        <button onclick="switchToSepolia()">Switch to Sepolia</button>
+        <button onclick="location.reload()">Refresh Page</button>
+        
+        <div id="results"></div>
+    </div>
+
+    <script>
+        async function checkNetwork() {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '<p>Checking...</p>';
+            
+            try {
+                if (!window.ethereum) {
+                    resultsDiv.innerHTML = '<div class="result error">❌ MetaMask not detected! Please install MetaMask.</div>';
+                    return;
+                }
+
+                // Get chain ID
+                const chainId = await window.ethereum.request({ method: 'eth_chainId' });
+                const chainIdDecimal = parseInt(chainId, 16);
+                
+                // Get accounts
+                const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+                
+                // Network names
+                const networkNames = {
+                    1: 'Ethereum Mainnet',
+                    11155111: 'Sepolia Testnet',
+                    5: 'Goerli Testnet',
+                    137: 'Polygon Mainnet',
+                    1337: 'Ganache Local'
+                };
+                
+                const networkName = networkNames[chainIdDecimal] || `Unknown Network`;
+                const isSepolia = chainIdDecimal === 11155111;
+                
+                let html = '<h2>Network Information:</h2>';
+                
+                html += `<div class="result ${isSepolia ? 'success' : 'error'}">
+                    <strong>Network:</strong> ${networkName}<br>
+                    <strong>Chain ID (Hex):</strong> ${chainId}<br>
+                    <strong>Chain ID (Decimal):</strong> ${chainIdDecimal}<br>
+                    <strong>Status:</strong> ${isSepolia ? '✅ CORRECT - On Sepolia!' : '❌ WRONG - Not on Sepolia!'}
+                </div>`;
+                
+                if (accounts.length > 0) {
+                    html += `<div class="result">
+                        <strong>Connected Account:</strong><br>
+                        ${accounts[0]}
+                    </div>`;
+                } else {
+                    html += `<div class="result error">
+                        <strong>No account connected</strong><br>
+                        Click "Connect Wallet" button below
+                    </div>`;
+                    html += '<button onclick="connectWallet()">Connect Wallet</button>';
+                }
+                
+                if (!isSepolia) {
+                    html += `<div class="result error">
+                        <h3>⚠️ You need to switch to Sepolia!</h3>
+                        <p><strong>Current:</strong> ${networkName} (${chainIdDecimal})</p>
+                        <p><strong>Required:</strong> Sepolia Testnet (11155111)</p>
+                        <p><strong>Steps:</strong></p>
+                        <ol>
+                            <li>Open MetaMask</li>
+                            <li>Click network dropdown at top</li>
+                            <li>Select "Sepolia test network"</li>
+                            <li>Come back and click "Check Current Network" again</li>
+                        </ol>
+                        <p>Or click the "Switch to Sepolia" button above to switch automatically.</p>
+                    </div>`;
+                } else {
+                    html += `<div class="result success">
+                        <h3>✅ Perfect! You're on Sepolia!</h3>
+                        <p>Your voting app should work now.</p>
+                        <p>If the voting app still shows a red chip:</p>
+                        <ol>
+                            <li>Go to the voting app</li>
+                            <li>Press <strong>Ctrl + Shift + R</strong> to hard refresh</li>
+                            <li>The chip should turn green</li>
+                        </ol>
+                    </div>`;
+                }
+                
+                resultsDiv.innerHTML = html;
+                
+            } catch (error) {
+                resultsDiv.innerHTML = `<div class="result error">
+                    <strong>Error:</strong> ${error.message}
+                </div>`;
+            }
+        }
+
+        async function connectWallet() {
+            try {
+                await window.ethereum.request({ method: 'eth_requestAccounts' });
+                checkNetwork();
+            } catch (error) {
+                alert('Failed to connect wallet: ' + error.message);
+            }
+        }
+
+        async function switchToSepolia() {
+            const resultsDiv = document.getElementById('results');
+            
+            try {
+                if (!window.ethereum) {
+                    alert('MetaMask not detected!');
+                    return;
+                }
+
+                resultsDiv.innerHTML = '<p>Requesting network switch...</p>';
+                
+                // Try to switch to Sepolia
+                await window.ethereum.request({
+                    method: 'wallet_switchEthereumChain',
+                    params: [{ chainId: '0xaa36a7' }], // Sepolia
+                });
+                
+                resultsDiv.innerHTML = '<div class="result success">✅ Switched to Sepolia! Checking network...</div>';
+                setTimeout(checkNetwork, 1000);
+                
+            } catch (error) {
+                // If Sepolia not added, add it
+                if (error.code === 4902) {
+                    try {
+                        await window.ethereum.request({
+                            method: 'wallet_addEthereumChain',
+                            params: [{
+                                chainId: '0xaa36a7',
+                                chainName: 'Sepolia Test Network',
+                                nativeCurrency: {
+                                    name: 'Sepolia ETH',
+                                    symbol: 'ETH',
+                                    decimals: 18
+                                },
+                                rpcUrls: ['https://sepolia.infura.io/v3/9b2f3c146a3b4c3fa7294d37c44fa36c'],
+                                blockExplorerUrls: ['https://sepolia.etherscan.io/']
+                            }]
+                        });
+                        resultsDiv.innerHTML = '<div class="result success">✅ Sepolia added and switched! Checking network...</div>';
+                        setTimeout(checkNetwork, 1000);
+                    } catch (addError) {
+                        resultsDiv.innerHTML = `<div class="result error">❌ Failed to add Sepolia: ${addError.message}</div>`;
+                    }
+                } else if (error.code === 4001) {
+                    resultsDiv.innerHTML = '<div class="result error">❌ You rejected the network switch.</div>';
+                } else {
+                    resultsDiv.innerHTML = `<div class="result error">❌ Error: ${error.message}</div>`;
+                }
+            }
+        }
+
+        // Auto-check on load
+        window.addEventListener('load', () => {
+            setTimeout(checkNetwork, 500);
+        });
+
+        // Listen for network changes
+        if (window.ethereum) {
+            window.ethereum.on('chainChanged', () => {
+                console.log('Network changed, rechecking...');
+                setTimeout(checkNetwork, 500);
+            });
+        }
+    </script>
+</body>
+</html>

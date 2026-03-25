@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MetaMask Connection Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        h1 {
+            color: #667eea;
+            text-align: center;
+        }
+        .status {
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            font-weight: bold;
+        }
+        .success {
+            background: #d1fae5;
+            color: #065f46;
+            border: 2px solid #10b981;
+        }
+        .error {
+            background: #fee2e2;
+            color: #dc2626;
+            border: 2px solid #ef4444;
+        }
+        .info {
+            background: #dbeafe;
+            color: #1e40af;
+            border: 2px solid #3b82f6;
+        }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 10px 5px;
+            font-weight: 600;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        button:disabled {
+            background: #cbd5e1;
+            cursor: not-allowed;
+        }
+        .result {
+            background: #f8fafc;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border-left: 4px solid #667eea;
+        }
+        code {
+            background: #1e293b;
+            color: #10b981;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🦊 MetaMask Connection Test</h1>
+        
+        <div id="status"></div>
+        
+        <div style="text-align: center; margin: 20px 0;">
+            <button onclick="checkMetaMask()">1. Check MetaMask</button>
+            <button onclick="connectWallet()">2. Connect Wallet</button>
+            <button onclick="checkNetwork()">3. Check Network</button>
+            <button onclick="checkBalance()">4. Check Balance</button>
+        </div>
+        
+        <div id="results"></div>
+        
+        <div class="info" style="margin-top: 30px;">
+            <strong>📋 Setup Instructions:</strong>
+            <ol>
+                <li>Install MetaMask: <a href="https://metamask.io" target="_blank">metamask.io</a></li>
+                <li>Start Ganache on port 7545</li>
+                <li>Add Ganache network to MetaMask (Chain ID: 1337)</li>
+                <li>Import a Ganache account to MetaMask</li>
+                <li>Click the buttons above to test</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+        let currentAccount = null;
+
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.className = `status ${type}`;
+            statusDiv.innerHTML = message;
+        }
+
+        function addResult(title, content) {
+            const resultsDiv = document.getElementById('results');
+            const resultDiv = document.createElement('div');
+            resultDiv.className = 'result';
+            resultDiv.innerHTML = `<strong>${title}:</strong><br>${content}`;
+            resultsDiv.appendChild(resultDiv);
+        }
+
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+        }
+
+        async function checkMetaMask() {
+            clearResults();
+            
+            if (typeof window.ethereum !== 'undefined') {
+                showStatus('✅ MetaMask is installed!', 'success');
+                addResult('MetaMask Version', ethereum.isMetaMask ? 'Detected' : 'Unknown');
+                addResult('Provider', 'window.ethereum is available');
+                
+                try {
+                    const chainId = await ethereum.request({ method: 'eth_chainId' });
+                    addResult('Current Chain ID', `<code>${chainId}</code> (${parseInt(chainId, 16)})`);
+                } catch (error) {
+                    addResult('Error', error.message);
+                }
+            } else {
+                showStatus('❌ MetaMask is NOT installed', 'error');
+                addResult('Solution', 'Install MetaMask from <a href="https://metamask.io" target="_blank">metamask.io</a>');
+            }
+        }
+
+        async function connectWallet() {
+            clearResults();
+            
+            if (typeof window.ethereum === 'undefined') {
+                showStatus('❌ MetaMask not found', 'error');
+                return;
+            }
+
+            try {
+                showStatus('🔄 Requesting connection...', 'info');
+                
+                const accounts = await ethereum.request({ 
+                    method: 'eth_requestAccounts' 
+                });
+                
+                currentAccount = accounts[0];
+                showStatus(`✅ Connected to ${currentAccount}`, 'success');
+                
+                addResult('Connected Account', `<code>${currentAccount}</code>`);
+                addResult('Status', 'Wallet connected successfully');
+                
+                // Get balance
+                const balance = await ethereum.request({
+                    method: 'eth_getBalance',
+                    params: [currentAccount, 'latest']
+                });
+                const ethBalance = parseInt(balance, 16) / 1e18;
+                addResult('Balance', `${ethBalance.toFixed(4)} ETH`);
+                
+            } catch (error) {
+                if (error.code === 4001) {
+                    showStatus('❌ Connection rejected by user', 'error');
+                } else {
+                    showStatus(`❌ Error: ${error.message}`, 'error');
+                }
+                addResult('Error Details', error.message);
+            }
+        }
+
+        async function checkNetwork() {
+            clearResults();
+            
+            if (typeof window.ethereum === 'undefined') {
+                showStatus('❌ MetaMask not found', 'error');
+                return;
+            }
+
+            try {
+                const chainId = await ethereum.request({ method: 'eth_chainId' });
+                const chainIdDecimal = parseInt(chainId, 16);
+                
+                addResult('Chain ID (Hex)', `<code>${chainId}</code>`);
+                addResult('Chain ID (Decimal)', chainIdDecimal);
+                
+                const networkNames = {
+                    1: 'Ethereum Mainnet',
+                    5: 'Goerli Testnet',
+                    11155111: 'Sepolia Testnet',
+                    1337: 'Ganache Local',
+                    5777: 'Ganache Local (Alt)',
+                    31337: 'Hardhat Local'
+                };
+                
+                const networkName = networkNames[chainIdDecimal] || 'Unknown Network';
+                addResult('Network', networkName);
+                
+                if (chainIdDecimal === 1337 || chainIdDecimal === 5777) {
+                    showStatus('✅ Connected to Ganache Local Network', 'success');
+                } else if (chainIdDecimal === 11155111) {
+                    showStatus('✅ Connected to Sepolia Testnet', 'success');
+                } else {
+                    showStatus('⚠️ Not on Ganache or Sepolia', 'error');
+                    addResult('Recommendation', 'Switch to Ganache (1337) or Sepolia (11155111)');
+                }
+                
+            } catch (error) {
+                showStatus(`❌ Error: ${error.message}`, 'error');
+            }
+        }
+
+        async function checkBalance() {
+            clearResults();
+            
+            if (!currentAccount) {
+                showStatus('⚠️ Please connect wallet first', 'error');
+                return;
+            }
+
+            try {
+                const balance = await ethereum.request({
+                    method: 'eth_getBalance',
+                    params: [currentAccount, 'latest']
+                });
+                
+                const ethBalance = parseInt(balance, 16) / 1e18;
+                
+                addResult('Account', `<code>${currentAccount}</code>`);
+                addResult('Balance (Wei)', `<code>${balance}</code>`);
+                addResult('Balance (ETH)', `${ethBalance.toFixed(6)} ETH`);
+                
+                if (ethBalance > 0.01) {
+                    showStatus(`✅ Sufficient balance: ${ethBalance.toFixed(4)} ETH`, 'success');
+                } else if (ethBalance > 0) {
+                    showStatus(`⚠️ Low balance: ${ethBalance.toFixed(6)} ETH`, 'error');
+                    addResult('Warning', 'You may not have enough ETH for gas fees');
+                } else {
+                    showStatus('❌ No ETH in account', 'error');
+                    addResult('Solution', 'Import a Ganache account or get test ETH');
+                }
+                
+            } catch (error) {
+                showStatus(`❌ Error: ${error.message}`, 'error');
+            }
+        }
+
+        // Auto-check on load
+        window.addEventListener('load', () => {
+            checkMetaMask();
+        });
+
+        // Listen for account changes
+        if (typeof window.ethereum !== 'undefined') {
+            ethereum.on('accountsChanged', (accounts) => {
+                if (accounts.length > 0) {
+                    currentAccount = accounts[0];
+                    showStatus(`🔄 Account changed to ${currentAccount}`, 'info');
+                } else {
+                    currentAccount = null;
+                    showStatus('🔄 Wallet disconnected', 'info');
+                }
+            });
+
+            ethereum.on('chainChanged', () => {
+                showStatus('🔄 Network changed, reloading...', 'info');
+                setTimeout(() => window.location.reload(), 1000);
+            });
+        }
+    </script>
+</body>
+</html>

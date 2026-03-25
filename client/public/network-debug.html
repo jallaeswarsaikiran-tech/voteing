@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Network Debug</title>
+    <style>
+        body {
+            font-family: monospace;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #00ff00;
+        }
+        .box {
+            background: #000;
+            border: 2px solid #00ff00;
+            padding: 20px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .success { border-color: #00ff00; color: #00ff00; }
+        .error { border-color: #ff0000; color: #ff0000; }
+        button {
+            background: #00ff00;
+            color: #000;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            font-family: monospace;
+            font-weight: bold;
+        }
+        button:hover { opacity: 0.8; }
+        h1 { color: #00ff00; }
+    </style>
+</head>
+<body>
+    <h1>🔍 NETWORK DEBUG TOOL</h1>
+    <button onclick="checkNow()">CHECK NOW</button>
+    <button onclick="forceReconnect()">FORCE RECONNECT</button>
+    <button onclick="location.reload()">REFRESH</button>
+    <div id="output"></div>
+
+    <script>
+        async function forceReconnect() {
+            const output = document.getElementById('output');
+            output.innerHTML = '<div class="box">Forcing reconnection...</div>';
+            
+            try {
+                // Request new permissions to force MetaMask to refresh
+                await window.ethereum.request({
+                    method: 'wallet_requestPermissions',
+                    params: [{ eth_accounts: {} }]
+                });
+                
+                output.innerHTML = '<div class="box success">✅ Reconnected! Now click CHECK NOW</div>';
+                setTimeout(checkNow, 1000);
+            } catch (error) {
+                output.innerHTML = `<div class="box error">Error: ${error.message}<br>Try clicking CHECK NOW instead</div>`;
+            }
+        }
+        
+        async function checkNow() {
+            const output = document.getElementById('output');
+            output.innerHTML = '<div class="box">Checking...</div>';
+            
+            try {
+                if (!window.ethereum) {
+                    output.innerHTML = '<div class="box error">❌ MetaMask NOT FOUND</div>';
+                    return;
+                }
+
+                // Get chain ID
+                const chainIdHex = await window.ethereum.request({ method: 'eth_chainId' });
+                const chainIdDec = parseInt(chainIdHex, 16);
+                
+                // Check if Sepolia
+                const isSepolia = chainIdDec === 11155111;
+                const sepoliaHex = '0xaa36a7';
+                
+                // Get accounts
+                const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+                
+                // Network names
+                const networks = {
+                    1: 'Ethereum Mainnet',
+                    11155111: 'Sepolia Testnet',
+                    5: 'Goerli Testnet'
+                };
+                
+                const networkName = networks[chainIdDec] || 'Unknown';
+                
+                let html = '';
+                
+                // Main status
+                html += `<div class="box ${isSepolia ? 'success' : 'error'}">`;
+                html += `<h2>${isSepolia ? '✅ CORRECT NETWORK' : '❌ WRONG NETWORK'}</h2>`;
+                html += `</div>`;
+                
+                // Details
+                html += `<div class="box">`;
+                html += `<strong>NETWORK:</strong> ${networkName}<br>`;
+                html += `<strong>CHAIN ID (HEX):</strong> ${chainIdHex}<br>`;
+                html += `<strong>CHAIN ID (DEC):</strong> ${chainIdDec}<br>`;
+                html += `<strong>EXPECTED:</strong> ${sepoliaHex} (11155111)<br>`;
+                html += `<strong>MATCH:</strong> ${chainIdHex === sepoliaHex ? 'YES ✅' : 'NO ❌'}<br>`;
+                html += `</div>`;
+                
+                // Account
+                if (accounts.length > 0) {
+                    html += `<div class="box success">`;
+                    html += `<strong>CONNECTED ACCOUNT:</strong><br>${accounts[0]}`;
+                    html += `</div>`;
+                } else {
+                    html += `<div class="box error">`;
+                    html += `<strong>NO ACCOUNT CONNECTED</strong>`;
+                    html += `</div>`;
+                }
+                
+                // Instructions
+                if (!isSepolia) {
+                    html += `<div class="box error">`;
+                    html += `<h3>⚠️ ACTION REQUIRED:</h3>`;
+                    html += `<p>1. Open MetaMask extension</p>`;
+                    html += `<p>2. Click network dropdown at TOP</p>`;
+                    html += `<p>3. Select "Sepolia test network"</p>`;
+                    html += `<p>4. Click "CHECK NOW" button above</p>`;
+                    html += `</div>`;
+                } else {
+                    html += `<div class="box success">`;
+                    html += `<h3>✅ PERFECT!</h3>`;
+                    html += `<p>You are on Sepolia testnet.</p>`;
+                    html += `<p>Now go to your voting app and press Ctrl+Shift+R</p>`;
+                    html += `<p>The red chip should turn GREEN.</p>`;
+                    html += `</div>`;
+                }
+                
+                output.innerHTML = html;
+                
+            } catch (error) {
+                output.innerHTML = `<div class="box error">ERROR: ${error.message}</div>`;
+            }
+        }
+        
+        // Auto-check on load
+        window.onload = () => {
+            setTimeout(checkNow, 500);
+        };
+        
+        // Listen for changes
+        if (window.ethereum) {
+            window.ethereum.on('chainChanged', () => {
+                setTimeout(checkNow, 500);
+            });
+        }
+    </script>
+</body>
+</html>
